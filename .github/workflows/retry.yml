@@ -61,6 +61,7 @@ jobs:
         env:
           COMPARTMENT_ID: ${{ secrets.OCI_COMPARTMENT_ID }}
           SSH_PUBLIC_KEY: ${{ secrets.SSH_PUBLIC_KEY }}
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
         run: |
           set +e
           END=$((SECONDS + 20400))
@@ -89,6 +90,11 @@ jobs:
 
             if [ $CODE -eq 0 ]; then
               echo "BERHASIL, instance dibuat. Disable workflow ini sekarang."
+              if [ -n "$DISCORD_WEBHOOK_URL" ]; then
+                curl -s -H "Content-Type: application/json" \
+                  -d '{"content":"✅ Oracle VPS BERHASIL dibuat: batam-free-1 (1 OCPU / 4 GB, Batam). Disable workflow oracle-retry sekarang, lalu cek IP publiknya di console Oracle."}' \
+                  "$DISCORD_WEBHOOK_URL" > /dev/null
+              fi
               exit 0
             elif echo "$OUT" | grep -qiE "Out of host capacity|OutOfCapacity"; then
               OTHER_ERRORS=0
@@ -103,6 +109,11 @@ jobs:
               echo "$OUT"
               if [ "$OTHER_ERRORS" -ge 3 ]; then
                 echo "Tiga kali error bukan kapasitas. Periksa secret."
+                if [ -n "$DISCORD_WEBHOOK_URL" ]; then
+                  curl -s -H "Content-Type: application/json" \
+                    -d '{"content":"⚠️ Workflow oracle-retry berhenti karena error bukan kapasitas 3 kali berturut-turut. Cek log di GitHub Actions."}' \
+                    "$DISCORD_WEBHOOK_URL" > /dev/null
+                fi
                 exit 1
               fi
               sleep 120
